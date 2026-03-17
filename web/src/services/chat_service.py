@@ -228,7 +228,7 @@ class ChatService:
             'last_active': now,
             'message_count': 0,
             'name': f"会话 {now[:10]}",
-            'model_id': 'gpt-4o-mini',
+            'model_id': 'deepseek-chat',
             'messages': [],
             'user_preferences': {},
         }

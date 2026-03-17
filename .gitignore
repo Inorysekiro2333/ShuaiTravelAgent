@@ -69,6 +69,10 @@ session_*.json
 *.pb
 *.pb.gz
 
+# User data (local only)
+data/user_profile.json
+web/data/sessions.json
+
 # Frontend / Node.js
 frontend/node_modules/
 frontend/dist/

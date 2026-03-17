@@ -79,8 +79,12 @@ const ChatArea: React.FC = () => {
 
   // 自动滚动到底部
   useEffect(() => {
+    // 只在以下情况滚动：
+    // 1. 新消息添加时（messages.length 变化）
+    // 2. 流式输出结束，用户想看最新内容时
+    // 不在流式输出过程中强制滚动，让用户可以自由滚动查看
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, streamingMessage, streamingReasoning, isThinking, waitingForResponse]);
+  }, [messages.length]);
 
   // 监听会话变化，重置所有流式状态
   useEffect(() => {

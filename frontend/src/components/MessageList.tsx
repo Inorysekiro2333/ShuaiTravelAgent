@@ -40,6 +40,53 @@ const markdownComponents: Components = {
   h3: ({ children }) => <h3 style={{ margin: '4px 0 2px 0', fontSize: '1.1em', fontWeight: 600 }}>{children}</h3>,
   ol: ({ children }) => <ol style={{ margin: '2px 0', paddingLeft: '20px' }}>{children}</ol>,
   ul: ({ children }) => <ul style={{ margin: '2px 0', paddingLeft: '20px' }}>{children}</ul>,
+  table: ({ children }) => (
+    <table style={{
+      width: '100%',
+      borderCollapse: 'collapse',
+      margin: '8px 0',
+      fontSize: '13px',
+      overflow: 'hidden'
+    }}>
+      {children}
+    </table>
+  ),
+  thead: ({ children }) => (
+    <thead style={{ background: '#f5f5f5' }}>
+      {children}
+    </thead>
+  ),
+  tbody: ({ children }) => (
+    <tbody>
+      {children}
+    </tbody>
+  ),
+  tr: ({ children }) => (
+    <tr style={{ borderBottom: '1px solid #eee' }}>
+      {children}
+    </tr>
+  ),
+  th: ({ children }) => (
+    <th style={{
+      padding: '8px 12px',
+      textAlign: 'left',
+      fontWeight: 600,
+      color: '#333',
+      borderBottom: '1px solid #ddd'
+    }}>
+      {children}
+    </th>
+  ),
+  td: ({ children }) => (
+    <td style={{
+      padding: '8px 12px',
+      textAlign: 'left',
+      color: '#666',
+      lineHeight: 1.5
+    }}>
+      {children}
+    </td>
+  ),
 };
 
 interface ReasoningBlockProps {

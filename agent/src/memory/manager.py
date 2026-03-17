@@ -100,6 +100,45 @@ class UserPreference:
         - 兴趣: 识别关键词映射到标准标签
     """
 
+    # 兴趣关键词映射
+    INTEREST_KEYWORDS = {
+        '历史': '历史文化',
+        '文化': '历史文化',
+        '自然': '自然风光',
+        '风景': '自然风光',
+        '美食': '美食',
+        '海边': '海滨度假',
+        '海滨': '海滨度假',
+        '购物': '现代都市',
+        '休闲': '休闲养生',
+        '登山': '户外探险',
+        '徒步': '户外探险',
+        '温泉': '温泉养生',
+        '滑雪': '冰雪运动',
+        '亲子': '亲子游',
+        '蜜月': '蜜月度假',
+        '浪漫': '蜜月度假',
+    }
+
+    # 旅行同伴关键词映射
+    COMPANION_KEYWORDS = {
+        '一个人': 'solo',
+        '自己': 'solo',
+        '单身': 'solo',
+        '情侣': 'couple',
+        '夫妻': 'couple',
+        '蜜月': 'couple',
+        '朋友': 'friends',
+        '同事': 'friends',
+        '家人': 'family',
+        '父母': 'family',
+        '带孩子': 'family',
+        '小孩': 'family',
+        '孩子': 'family',
+        '团队': 'group',
+        '公司': 'group',
+    }
+
     def __init__(self):
         self.budget_range: Optional[tuple] = None
         self.travel_days: Optional[int] = None
@@ -140,7 +179,7 @@ class UserPreference:
         text_lower = text.lower()
 
         # 提取预算
-        if '预算' in text or '元' in text or '块' in text:
+        if '预算' in text or '元' in text or '块' in text or '花钱' in text:
             import re
             numbers = re.findall(r'\d+', text)
             if numbers:
@@ -158,20 +197,79 @@ class UserPreference:
                 self.travel_days = int(match.group(1))
 
         # 提取兴趣标签
-        interest_keywords = {
-            '历史': '历史文化',
-            '文化': '历史文化',
-            '自然': '自然风光',
-            '风景': '自然风光',
-            '美食': '美食',
-            '海边': '海滨度假',
-            '海滨': '海滨度假',
-            '购物': '现代都市',
-            '休闲': '休闲养生'
-        }
-        for keyword, tag in interest_keywords.items():
+        for keyword, tag in self.INTEREST_KEYWORDS.items():
             if keyword in text and tag not in self.interest_tags:
                 self.interest_tags.append(tag)
+
+        # 提取旅行同伴
+        for keyword, companion in self.COMPANION_KEYWORDS.items():
+            if keyword in text:
+                self.travel_companions = companion
+                break
+
+        # 提取偏好城市
+        import re
+        city_pattern = r'([^\s]+?(?:市|省|县|区|州|城|岛))'
+        cities = re.findall(city_pattern, text)
+        for city in cities:
+            if len(city) >= 2 and city not in self.preferred_cities:
+                self.preferred_cities.append(city)
+
+        # 提取季节偏好
+        season_keywords = {
+            '春天': 'spring', '春季': 'spring',
+            '夏天': 'summer', '夏季': 'summer',
+            '秋天': 'autumn', '秋季': 'autumn',
+            '冬天': 'winter', '冬季': 'winter',
+            '暑假': 'summer',
+            '寒假': 'winter',
+            '五一': 'spring', '国庆': 'autumn',
+            '春节': 'winter', '元旦': 'winter',
+        }
+        for keyword, season in season_keywords.items():
+            if keyword in text:
+                self.season_preference = season
+                break
+
+    def merge(self, other: 'UserPreference') -> None:
+        """
+        合并另一个用户偏好
+
+        Args:
+            other: UserPreference 另一个偏好对象
+        """
+        # 合并预算（取交集或扩展范围）
+        if other.budget_range:
+            if self.budget_range:
+                self.budget_range = (
+                    min(self.budget_range[0], other.budget_range[0]),
+                    max(self.budget_range[1], other.budget_range[1])
+                )
+            else:
+                self.budget_range = other.budget_range
+
+        # 合并天数（保留较大的值）
+        if other.travel_days:
+            if not self.travel_days or other.travel_days > self.travel_days:
+                self.travel_days = other.travel_days
+
+        # 合并兴趣标签（去重合并）
+        for tag in other.interest_tags:
+            if tag not in self.interest_tags:
+                self.interest_tags.append(tag)
+
+        # 合并偏好城市
+        for city in other.preferred_cities:
+            if city not in self.preferred_cities:
+                self.preferred_cities.append(city)
+
+        # 季节偏好（优先使用非空值）
+        if not self.season_preference and other.season_preference:
+            self.season_preference = other.season_preference
+
+        # 旅行同伴（优先使用非空值）
+        if not self.travel_companions and other.travel_companions:
+            self.travel_companions = other.travel_companions
 
 
 class MemoryManager:
@@ -520,3 +618,164 @@ class MemoryManager:
             summary_parts.append(f"已推荐城市：{', '.join(self.session_state['last_recommended_cities'])}")
 
         return "\n".join(summary_parts) if summary_parts else "暂无用户偏好信息"
+
+
+class UserProfileManager:
+    """
+    用户画像管理器
+
+    负责全局用户画像的持久化管理，支持：
+    - 用户画像的自动保存和加载
+    - 跨会话记忆用户偏好
+    - 画像数据的合并和更新
+
+    使用示例:
+        profile_manager = UserProfileManager('data/user_profile.json')
+
+        # 加载历史画像
+        profile = profile_manager.load()
+
+        # 更新画像
+        profile.travel_companions = 'couple'
+        profile.interest_tags = ['历史文化', '美食']
+        profile_manager.save(profile)
+
+        # 获取画像摘要
+        summary = profile_manager.get_profile_summary(profile)
+    """
+
+    def __init__(self, profile_path: str = 'data/user_profile.json'):
+        """
+        初始化用户画像管理器
+
+        Args:
+            profile_path: str 画像文件存储路径
+        """
+        self.profile_path = profile_path
+
+    def load(self) -> UserPreference:
+        """
+        加载用户画像
+
+        如果文件不存在，返回新的空画像。
+
+        Returns:
+            UserPreference: 用户偏好对象
+        """
+        try:
+            import os
+            if not os.path.exists(self.profile_path):
+                logger.info(f"用户画像文件不存在，创建新画像: {self.profile_path}")
+                return UserPreference()
+
+            with open(self.profile_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+
+            profile = UserPreference()
+            profile.from_dict(data)
+            logger.info(f"已加载用户画像: {self.profile_path}")
+            return profile
+
+        except Exception as e:
+            logger.error(f"加载用户画像失败: {e}")
+            return UserPreference()
+
+    def save(self, profile: UserPreference) -> bool:
+        """
+        保存用户画像
+
+        Args:
+            profile: UserPreference 用户偏好对象
+
+        Returns:
+            bool: 是否保存成功
+        """
+        try:
+            import os
+            os.makedirs(os.path.dirname(self.profile_path), exist_ok=True)
+
+            with open(self.profile_path, 'w', encoding='utf-8') as f:
+                json.dump(profile.to_dict(), f, indent=2, ensure_ascii=False)
+
+            logger.info(f"已保存用户画像: {self.profile_path}")
+            return True
+
+        except Exception as e:
+            logger.error(f"保存用户画像失败: {e}")
+            return False
+
+    def merge_and_save(
+        self,
+        current_profile: UserPreference,
+        new_preference: UserPreference
+    ) -> UserPreference:
+        """
+        合并并保存用户画像
+
+        将新的偏好合并到当前画像中并保存。
+
+        Args:
+            current_profile: UserPreference 当前画像
+            new_preference: UserPreference 新提取的偏好
+
+        Returns:
+            UserPreference: 合并后的画像
+        """
+        # 合并偏好
+        current_profile.merge(new_preference)
+
+        # 保存
+        self.save(current_profile)
+
+        return current_profile
+
+    def get_profile_summary(self, profile: UserPreference) -> str:
+        """
+        获取用户画像摘要
+
+        Args:
+            profile: UserPreference 用户偏好对象
+
+        Returns:
+            str: 格式化的画像摘要
+        """
+        parts = []
+
+        if profile.preferred_cities:
+            parts.append(f"🏙️ 常去城市: {', '.join(profile.preferred_cities[:5])}")
+
+        if profile.interest_tags:
+            parts.append(f"🎯 兴趣偏好: {', '.join(profile.interest_tags)}")
+
+        if profile.budget_range:
+            parts.append(f"💰 预算范围: {profile.budget_range[0]}-{profile.budget_range[1]}元")
+
+        if profile.travel_days:
+            parts.append(f"📅 偏好天数: {profile.travel_days}天")
+
+        if profile.travel_companions:
+            companions_map = {
+                'solo': '独自旅行',
+                'couple': '情侣/夫妻',
+                'friends': '朋友',
+                'family': '家人',
+                'group': '团队'
+            }
+            companions = companions_map.get(profile.travel_companions, profile.travel_companions)
+            parts.append(f"👥 旅行同伴: {companions}")
+
+        if profile.season_preference:
+            seasons_map = {
+                'spring': '春季',
+                'summer': '夏季',
+                'autumn': '秋季',
+                'winter': '冬季'
+            }
+            season = seasons_map.get(profile.season_preference, profile.season_preference)
+            parts.append(f"🌸 偏好季节: {season}")
+
+        return "\n".join(parts) if parts else "暂无画像信息"
+
+
+# 全局用户画像管理器实例
+user_profile_manager = UserProfileManager()

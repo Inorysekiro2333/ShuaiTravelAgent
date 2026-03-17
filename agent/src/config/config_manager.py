@@ -96,7 +96,7 @@ class ConfigManager:
         self.config_path = config_path
         self.config: Dict[str, Any] = {}
         self.models_config: Dict[str, Dict[str, Any]] = {}
-        self.default_model_id: str = "gpt-4o-mini"
+        self.default_model_id: str = "deepseek-chat"
         self.travel_knowledge: Dict[str, Any] = {}
 
         self._check_config_files()
