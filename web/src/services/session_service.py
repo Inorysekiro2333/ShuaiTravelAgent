@@ -180,7 +180,7 @@ class SessionService:
 
         return {
             'success': True,
-            'model_id': session.get('model_id', 'gpt-4o-mini')
+            'model_id': session.get('model_id', 'deepseek-chat')
         }
 
     async def clear_chat(self, session_id: str) -> Dict[str, Any]:

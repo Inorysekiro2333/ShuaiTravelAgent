@@ -51,7 +51,7 @@ from core.style_config import style_manager, ReplyStyle, StyleConfig
 from core.intent_recognizer import intent_recognizer, IntentRecognizer, IntentResult, IntentType, SentimentType
 from core.decision_engine import decision_engine, DecisionEngine, Decision, DecisionType, ContextInfo
 from config.config_manager import ConfigManager
-from memory.manager import MemoryManager
+from memory.manager import MemoryManager, user_profile_manager
 from llm.client import LLMClient
 from enum import Enum
 
@@ -565,6 +565,9 @@ class ReActTravelAgent:
             model_id: 使用的模型 ID，为 None 则使用默认模型
             max_steps: ReAct 循环的最大执行步骤数
         """
+        import logging
+        logger = logging.getLogger(__name__)
+
         # 初始化配置管理器
         self.config_manager = ConfigManager(config_path)
 
@@ -574,6 +577,13 @@ class ReActTravelAgent:
         self.memory_manager = MemoryManager(
             max_working_memory=memory_config
         )
+
+        # 加载全局用户画像（持久化的用户偏好）
+        self.user_profile = user_profile_manager.load()
+        # 将全局画像合并到当前会话的记忆中
+        self.memory_manager.user_preference = self.user_profile
+
+        logger.info(f"[Agent] 用户画像已加载: {user_profile_manager.get_profile_summary(self.user_profile)}")
 
         # 获取模型配置并初始化 LLM 客户端
         if model_id:
@@ -1422,6 +1432,13 @@ class ReActTravelAgent:
         elapsed = time_module.time() - start_time
         logger.info(f"[Agent] 处理完成 (mode={mode.value}), 耗时: {elapsed:.2f}秒")
 
+        # 保存用户画像（跨会话持久化）
+        current_preference = self.memory_manager.user_preference
+        if current_preference:
+            # 合并当前会话的偏好到全局画像并保存
+            user_profile_manager.merge_and_save(self.user_profile, current_preference)
+            logger.info(f"[Agent] 用户画像已更新保存")
+
         return result
 
     async def _process_direct_mode(
@@ -1800,7 +1817,7 @@ class ReActTravelAgent:
                 answer = accumulated_answer
                 logger.info(f"[Agent] ReAct 流式生成完成, {token_count} tokens")
 
-            return {
+            result_dict = {
                 "success": True,
                 "answer": answer,
                 "mode": "react",
@@ -1811,11 +1828,23 @@ class ReActTravelAgent:
                 },
                 "history": history
             }
+
+            # 调用完成回调
+            if done_callback:
+                done_callback(result_dict)
+
+            return result_dict
         else:
-            return {
+            result_dict = {
                 "success": False,
                 "error": result.get('error', '处理失败'),
                 "mode": "react",
                 "reasoning": None,
                 "history": result.get('history', [])
             }
+
+            # 调用完成回调
+            if done_callback:
+                done_callback(result_dict)
+
+            return result_dict

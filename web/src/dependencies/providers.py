@@ -54,20 +54,20 @@ sys.path.insert(
 from ..repositories.session_repository_impl import SessionRepositoryImpl
 from ..services.session_service import SessionService
 from ..services.chat_service import ChatService
-from ..storage.session_storage import MemorySessionStorage
+from ..storage.session_storage import FileSessionStorage
 
 
 def provide_session_repository() -> SessionRepositoryImpl:
     """
     提供会话仓储实例
 
-    创建基于内存存储的会话仓储实现。
+    创建基于文件存储的会话仓储实现，实现数据持久化。
     每次调用创建新的仓储实例。
 
     Returns:
         SessionRepositoryImpl: 会话仓储实例
     """
-    storage = MemorySessionStorage()
+    storage = FileSessionStorage('data/sessions.json')
     return SessionRepositoryImpl(storage)
 
 

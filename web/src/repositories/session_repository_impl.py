@@ -13,11 +13,11 @@
 - 按最后活跃时间排序
 
 使用示例:
-    from storage.session_storage import MemorySessionStorage
+    from storage.session_storage import FileSessionStorage
     from repositories.session_repository_impl import SessionRepositoryImpl
 
-    # 创建仓储实例
-    storage = MemorySessionStorage()
+    # 创建仓储实例（使用文件存储，持久化）
+    storage = FileSessionStorage('data/sessions.json')
     repository = SessionRepositoryImpl(storage)
 
     # 创建会话
@@ -101,7 +101,7 @@ class SessionRepositoryImpl(SessionRepository):
             'last_active': now,
             'message_count': 0,
             'name': session_data.get('name'),
-            'model_id': session_data.get('model_id', 'gpt-4o-mini'),
+            'model_id': session_data.get('model_id', 'deepseek-chat'),
             'messages': session_data.get('messages', []),
             'user_preferences': session_data.get('user_preferences', {}),
         }

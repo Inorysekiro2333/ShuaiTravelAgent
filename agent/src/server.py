@@ -398,13 +398,15 @@ class AgentServicer:
 
                 # 检查是否完成
                 if done_event.is_set():
-                    # 继续读取剩余数据
+                    # 确保发送 thinking_end（如果思考已开始但还未发送）
+                    if thinking_sent and not answer_started:
+                        yield agent_pb2.StreamChunk(chunk_type="thinking_end", content="", is_last=False)
+
+                    # 继续读取剩余答案数据
                     while not answer_queue.empty():
                         try:
                             chunk = answer_queue.get_nowait()
                             if not answer_started:
-                                if thinking_sent:
-                                    yield agent_pb2.StreamChunk(chunk_type="thinking_end", content="", is_last=False)
                                 yield agent_pb2.StreamChunk(chunk_type="answer_start", content="", is_last=False)
                                 answer_started = True
                             chunk_count += 1
